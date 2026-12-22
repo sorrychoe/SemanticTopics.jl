@@ -15,6 +15,7 @@ UMAP = "c4f8c510-2410-5be4-91d7-4fbaeb39457e"
 Clustering = "0.15"
 Distances = "0.10"
 HDBSCAN = "0.1"
+KiwiKorean = "0.1, 0.2"
 LinearAlgebra = "1"
 SparseArrays = "1"
 StatsAPI = "1"
@@ -24,8 +25,9 @@ UMAP = "0.3"
 julia = "1.10"
 
 [extras]
+KiwiKorean = "539c96f0-2c63-4cb8-98ff-ed862f2fd931"
 Random = "9a3f8284-a2c9-5f02-9a11-845980a1fd5c"
 Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
 
 [targets]
-test = ["Random", "Test"]
+test = ["KiwiKorean", "Random", "Test"]

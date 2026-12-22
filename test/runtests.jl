@@ -1,3 +1,4 @@
+using KiwiKorean: nouns
 using SemanticTopics, Random, Test
 using SemanticTopics: TopicModel, document_term_matrix, normalized
 
@@ -141,6 +142,29 @@ end
     @test_throws ArgumentError merge_topics(m, [1, 5])
     @test_throws ArgumentError merge_topics(m, [0, 1])
     @test_throws ArgumentError merge_topics(m, [[1, 2], [2, 3]])
+end
+
+@testset "topics_over_time counts documents and ranks words per period" begin
+    docs = [["a"], ["a", "a", "a", "x"], ["b"], ["a", "y", "y"], ["o"], ["a"]]
+    m = model(docs, [1, 1, 2, 1, 0, 1])
+    t = topics_over_time(m, ["2026-01", "2026-01", "2026-01", "2026-02", "2026-02", missing]; n=1)
+    @test t.time == ["2026-01", "2026-01", "2026-02", "2026-02"]
+    @test t.topic == [1, 2, 1, 2]
+    @test t.count == [2, 1, 1, 0]                 # zero rows are kept for plotting / 0인 행도 남긴다
+    @test t.share ≈ [2/3, 1/3, 1/2, 0]            # share of all documents, outliers included / 이상치 포함 전체 대비
+    @test t.words == [["a"], ["b"], ["y"], String[]]
+    @test eltype(t.time) == String
+    @test_throws DimensionMismatch topics_over_time(m, ["2026-01"])
+end
+
+@testset "Korean text through KiwiKorean gives topic words without particles" begin
+    Random.seed!(1)
+    economy = ["은행이 금리를 올렸다", "금리는 은행에서 정한다", "은행의 금리가 내렸다"]
+    sports = ["선수가 경기에서 이겼다", "경기를 뛴 선수들", "선수는 경기에 나섰다"]
+    texts = [repeat(economy, 10); repeat(sports, 10)]
+    emb = [repeat([1.0, 0, 0], 1, 30) repeat([0, 1.0, 0], 1, 30)] .+ 0.05 .* randn(3, 60)
+    m = fit(TopicModel, nouns.(texts), emb; k=2, n_components=2)
+    @test Set(Set(first.(ws)) for ws in topwords(m; n=2)) == Set([Set(["은행", "금리"]), Set(["경기", "선수"])])
 end
 
 end
