@@ -81,7 +81,28 @@ trend = DataFrame(topics_over_time(m, floor.(dates, Month)))   # time, topic, co
 
 ## Comparison with Python
 
-On 9,107 Korean news headlines ([KLUE-YNAT](https://huggingface.co/datasets/klue/klue)) embedded with `ko-sroberta-multitask`, with BERTopic's default UMAP and HDBSCAN settings (mean of 5 seeds):
+Both sides get the same embeddings and the same words. Values are means of 5 seeds.
+
+### English: 20 Newsgroups
+
+The data set used in BERTopic's documentation and paper: all 18,846 posts without headers, footers and quotes, embedded with `all-MiniLM-L6-v2`, English stop words removed. The Python side is BERTopic 0.17.4.
+
+| | BERTopic, `min_topic_size=10` | SemanticTopics, `10` | BERTopic, `50` | SemanticTopics, `50` |
+|---|---|---|---|---|
+| Topics (± SD) | 214 ± 8 | 242 ± 15 | 27 ± 8 | 30 ± 10 |
+| Outliers | 35.0% | 37.3% | 18.3% | 20.9% |
+| Cluster purity | 0.670 | 0.699 | 0.500 | 0.502 |
+| NMI with the 20 newsgroups | 0.555 | 0.552 | 0.583 | 0.585 |
+| Topic coherence (NPMI) | 0.231 | 0.233 | 0.301 | 0.302 |
+| Topic diversity | 0.822 | 0.812 | 0.878 | 0.881 |
+
+Purity and NMI leave outliers out. NPMI is computed from the top 10 words and their co-occurrence within documents, so it is not comparable with the paper's figures.
+
+Quality is about the same, but with the default size SemanticTopics finds somewhat more topics (13% here). With `min_topic_size=50` the number of topics depends strongly on the seed in both: 20 to 41 in SemanticTopics.
+
+### Korean: news headlines
+
+On 9,107 Korean news headlines ([KLUE-YNAT](https://huggingface.co/datasets/klue/klue)) embedded with `ko-sroberta-multitask`, with BERTopic's default UMAP and HDBSCAN settings:
 
 | | umap-learn + hdbscan | UMAP.jl + HDBSCAN.jl |
 |---|---|---|
@@ -90,7 +111,7 @@ On 9,107 Korean news headlines ([KLUE-YNAT](https://huggingface.co/datasets/klue
 | Cluster purity | 0.817 | 0.817 |
 | NMI with the true sections | 0.387 | 0.392 |
 
-For the same clusters, c-TF-IDF weights agree with BERTopic's within 0.1%. Results have only been compared on short headlines.
+For the same clusters, c-TF-IDF weights agree with BERTopic's within 0.1% on both data sets.
 
 HDBSCAN.jl takes time proportional to the square of the number of documents: about 3 s for 20,000, 14 s for 40,000 and 51 s for 80,000. Use `k` for larger corpora.
 

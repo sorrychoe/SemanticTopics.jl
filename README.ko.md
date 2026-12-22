@@ -81,7 +81,28 @@ trend = DataFrame(topics_over_time(m, floor.(dates, Month)))   # time, topic, co
 
 ## Python과 비교
 
-한국어 뉴스 제목 9,107건([KLUE-YNAT](https://huggingface.co/datasets/klue/klue))을 `ko-sroberta-multitask`로 임베딩하고, BERTopic의 기본 UMAP·HDBSCAN 설정으로 비교했습니다(시드 5개 평균).
+양쪽에 같은 임베딩과 같은 단어를 넣었습니다. 값은 시드 5개의 평균입니다.
+
+### 영어: 20 Newsgroups
+
+BERTopic의 공식 문서와 논문에서 쓰는 데이터입니다. 머리말, 꼬리말, 인용을 뺀 게시글 18,846건 전체를 `all-MiniLM-L6-v2`로 임베딩하고 영어 불용어를 제거했습니다. Python 쪽은 BERTopic 0.17.4입니다.
+
+| | BERTopic, `min_topic_size=10` | SemanticTopics, `10` | BERTopic, `50` | SemanticTopics, `50` |
+|---|---|---|---|---|
+| 토픽 수 (± 표준편차) | 214 ± 8 | 242 ± 15 | 27 ± 8 | 30 ± 10 |
+| 이상치 | 35.0% | 37.3% | 18.3% | 20.9% |
+| 군집 순도 | 0.670 | 0.699 | 0.500 | 0.502 |
+| 뉴스그룹 20개와의 NMI | 0.555 | 0.552 | 0.583 | 0.585 |
+| 토픽 일관성(NPMI) | 0.231 | 0.233 | 0.301 | 0.302 |
+| 토픽 다양성 | 0.822 | 0.812 | 0.878 | 0.881 |
+
+순도와 NMI는 이상치를 빼고 계산했습니다. NPMI는 상위 단어 10개가 같은 문서에 함께 나오는 빈도로 계산했으므로 논문의 수치와 직접 비교할 수 없습니다.
+
+품질은 비슷하지만, 기본 크기에서는 SemanticTopics가 토픽을 조금 더 많이 찾습니다(여기서는 13%). `min_topic_size=50`에서는 양쪽 모두 토픽 수가 시드에 따라 크게 달라집니다(SemanticTopics는 20~41개).
+
+### 한국어: 뉴스 제목
+
+한국어 뉴스 제목 9,107건([KLUE-YNAT](https://huggingface.co/datasets/klue/klue))을 `ko-sroberta-multitask`로 임베딩하고, BERTopic의 기본 UMAP·HDBSCAN 설정으로 비교했습니다.
 
 | | umap-learn + hdbscan | UMAP.jl + HDBSCAN.jl |
 |---|---|---|
@@ -90,7 +111,7 @@ trend = DataFrame(topics_over_time(m, floor.(dates, Month)))   # time, topic, co
 | 군집 순도 | 0.817 | 0.817 |
 | 실제 분류와의 NMI | 0.387 | 0.392 |
 
-같은 군집이면 c-TF-IDF 가중치는 BERTopic과 0.1% 이내로 일치합니다. 비교는 짧은 제목으로만 했습니다.
+같은 군집이면 c-TF-IDF 가중치는 BERTopic과 두 데이터 모두에서 0.1% 이내로 일치합니다.
 
 HDBSCAN.jl의 실행 시간은 문서 수의 제곱에 비례합니다. 2만 건에 약 3초, 4만 건에 14초, 8만 건에 51초가 걸립니다. 더 큰 말뭉치에는 `k`를 쓰세요.
 
