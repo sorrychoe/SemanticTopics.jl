@@ -1,10 +1,21 @@
-using SemanticTopics, Test
+using SemanticTopics, Random, Test
 using SemanticTopics: TopicModel, document_term_matrix
 
 # Three documents in two topics; embeddings are only placeholders here.
 # 문서 3개, 토픽 2개. 여기서 임베딩은 자리만 채운다.
 const DOCS = [["a", "a", "b"], ["a", "c"], ["b", "c", "c", "c"]]
 model(docs, labels; emb=ones(Float32, 2, length(docs))) = TopicModel(document_term_matrix(docs)..., emb, labels)
+
+# `k` well-separated groups of `n` documents, each with its own three words.
+# 단어 3개씩을 따로 쓰는, 뚜렷이 나뉜 문서 `n`개짜리 묶음 `k`개.
+function blobs(k, n; dim=20)
+    truth = repeat(1:k; inner=n)
+    centers = randn(dim, k)
+    docs = [["w$(t)_$(rand(1:3))" for _ in 1:8] for t in truth]
+    docs, centers[:, truth] .+ 0.1 .* randn(dim, k * n), truth
+end
+# Same grouping, whatever the numbering / 번호와 무관하게 같은 묶음인지
+same_groups(a, b) = length(unique(zip(a, b))) == length(unique(a)) == length(unique(b))
 
 @testset "SemanticTopics" begin
 
@@ -45,6 +56,54 @@ end
     @test topwords(model([["a"], String[]], [1, 2]), 2) == []       # topic without words
     @test ntopics(model([["a"], ["b"]], [-1, -1])) == 0
     @test_throws ArgumentError topwords(model(DOCS, [1, 1, 2]), 3)
+end
+
+@testset "fit finds separated groups with HDBSCAN" begin
+    Random.seed!(1)
+    docs, emb, truth = blobs(4, 60)
+    m = fit(TopicModel, docs, emb)
+    clustered = topics(m) .> 0
+    @test ntopics(m) == 4
+    @test count(clustered) > 0.9 * length(docs)
+    @test same_groups(topics(m)[clustered], truth[clustered])
+    # every topic is described only by its own group's words / 토픽마다 자기 묶음의 단어만 나온다
+    @test all(allequal(first(split(w, '_')) for w in first.(ws)) for ws in topwords(m))
+end
+
+@testset "fit with k uses k-means and leaves no outliers" begin
+    Random.seed!(1)
+    docs, emb, truth = blobs(4, 60)
+    m = fit(TopicModel, docs, emb; k=4)
+    @test ntopics(m) == 4 && !(0 in topics(m))
+    @test same_groups(topics(m), truth)
+end
+
+@testset "fit is reproducible with Random.seed!" begin
+    docs, emb, _ = blobs(3, 40)
+    run() = (Random.seed!(7); topics(fit(TopicModel, docs, emb)))
+    @test run() == run()
+end
+
+@testset "fit does not modify its input and accepts Float32" begin
+    docs, emb, _ = blobs(3, 40)
+    emb32 = Float32.(emb)
+    before = copy(emb32)
+    fit(TopicModel, docs, emb32; k=3)
+    @test emb32 == before
+end
+
+@testset "fit rejects bad input" begin
+    docs, emb, _ = blobs(3, 40)
+    @test_throws "permutedims" fit(TopicModel, docs, permutedims(emb))
+    @test_throws DimensionMismatch fit(TopicModel, docs[1:50], emb)
+    @test_throws ArgumentError fit(TopicModel, docs, replace(emb, emb[1] => NaN))
+    zeroed = copy(emb); zeroed[:, 3] .= 0
+    @test_throws "3" fit(TopicModel, docs, zeroed)
+    @test_throws ArgumentError fit(TopicModel, docs[1:10], emb[:, 1:10])      # fewer than n_neighbors
+    @test_throws ArgumentError fit(TopicModel, docs, emb; k=0)
+    @test_throws ArgumentError fit(TopicModel, docs, emb; k=121)
+    @test_throws ArgumentError fit(TopicModel, docs, emb; min_topic_size=1)
+    @test_throws ArgumentError fit(TopicModel, join.(docs, " "), emb)
 end
 
 end

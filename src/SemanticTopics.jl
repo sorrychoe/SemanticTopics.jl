@@ -9,10 +9,17 @@ UMAP, HDBSCAN(또는 k-means), c-TF-IDF를 차례로 적용한다.
 """
 module SemanticTopics
 
+using Clustering: Clustering
+using Distances: CosineDist
+using HDBSCAN: HDBSCAN
+using LinearAlgebra
 using SparseArrays
+using StatsAPI: StatsAPI, fit
+using UMAP: UMAP
 
-export TopicModel, topics, ntopics, topwords, topicinfo
+export TopicModel, fit, topics, ntopics, topwords, topicinfo
 
 include("model.jl")     # model type, c-TF-IDF and topic words / 모델 타입, c-TF-IDF, 토픽 단어
+include("fit.jl")       # UMAP + HDBSCAN or k-means / UMAP + HDBSCAN 또는 k-means
 
 end # module
