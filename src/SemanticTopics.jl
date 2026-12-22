@@ -1,0 +1,18 @@
+"""
+    SemanticTopics
+
+Topic modeling with document embeddings: UMAP, HDBSCAN (or k-means) and c-TF-IDF, after
+[BERTopic](https://arxiv.org/abs/2203.05794).
+
+문서 임베딩 기반 토픽모델링 패키지. [BERTopic](https://arxiv.org/abs/2203.05794)의 방식대로
+UMAP, HDBSCAN(또는 k-means), c-TF-IDF를 차례로 적용한다.
+"""
+module SemanticTopics
+
+using SparseArrays
+
+export TopicModel, topics, ntopics, topwords, topicinfo
+
+include("model.jl")     # model type, c-TF-IDF and topic words / 모델 타입, c-TF-IDF, 토픽 단어
+
+end # module
