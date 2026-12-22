@@ -1,10 +1,12 @@
 using SemanticTopics, Random, Test
-using SemanticTopics: TopicModel, document_term_matrix
+using SemanticTopics: TopicModel, document_term_matrix, normalized
 
 # Three documents in two topics; embeddings are only placeholders here.
 # 문서 3개, 토픽 2개. 여기서 임베딩은 자리만 채운다.
 const DOCS = [["a", "a", "b"], ["a", "c"], ["b", "c", "c", "c"]]
-model(docs, labels; emb=ones(Float32, 2, length(docs))) = TopicModel(document_term_matrix(docs)..., emb, labels)
+# A model with given labels, skipping UMAP and clustering / UMAP과 군집화를 건너뛰고 레이블을 직접 준 모델
+fit_labels(docs, emb, labels) = TopicModel(document_term_matrix(docs)..., normalized(emb, length(docs)), labels)
+model(docs, labels) = fit_labels(docs, ones(Float32, 2, length(docs)), labels)
 
 # `k` well-separated groups of `n` documents, each with its own three words.
 # 단어 3개씩을 따로 쓰는, 뚜렷이 나뉜 문서 `n`개짜리 묶음 `k`개.
@@ -104,6 +106,41 @@ end
     @test_throws ArgumentError fit(TopicModel, docs, emb; k=121)
     @test_throws ArgumentError fit(TopicModel, docs, emb; min_topic_size=1)
     @test_throws ArgumentError fit(TopicModel, join.(docs, " "), emb)
+end
+
+# Two topics along the axes, one outlier near each axis / 축 방향 토픽 둘과 각 축 근처의 이상치 하나씩
+axes_emb = Float32[1.0 1.0 0.9 0.0 0.1 0.9 0.6
+                     0.0 0.1 0.4 1.0 1.0 0.1 0.8]
+axes_docs = [["x"], ["x"], ["x"], ["y"], ["y"], ["x", "p"], ["y", "q"]]
+axes_model() = fit_labels(axes_docs, axes_emb, [1, 1, 1, 2, 2, 0, 0])
+
+@testset "representative_docs are nearest the topic's center" begin
+    m = axes_model()
+    @test representative_docs(m, 1; n=1) == [2]          # between documents 1 and 3
+    @test representative_docs(m, 2; n=9) |> sort == [4, 5]
+    @test_throws ArgumentError representative_docs(m, 0)
+end
+
+@testset "reduce_outliers assigns outliers to the most similar topic" begin
+    m = axes_model()
+    r = reduce_outliers(m)
+    @test topics(r) == [1, 1, 1, 2, 2, 1, 2]
+    @test "p" in first.(topwords(r, 1))                  # words are recomputed
+    @test topics(m) == [1, 1, 1, 2, 2, 0, 0]             # original untouched
+    @test topics(reduce_outliers(m; threshold=0.95)) == [1, 1, 1, 2, 2, 1, 0]
+    @test topics(reduce_outliers(r)) == topics(r)
+    @test_throws ArgumentError reduce_outliers(fit_labels(axes_docs, axes_emb, zeros(Int, 7)))
+end
+
+@testset "merge_topics joins groups and renumbers by size" begin
+    docs = [["a"], ["a"], ["a"], ["b"], ["b"], ["c"], ["d"], ["o"]]
+    m = fit_labels(docs, ones(Float32, 2, 8), [1, 1, 1, 2, 2, 3, 4, 0])
+    @test topics(merge_topics(m, [2, 3, 4])) == [2, 2, 2, 1, 1, 1, 1, 0]
+    @test topics(merge_topics(m, [[1, 3], [2, 4]])) == [1, 1, 1, 2, 2, 1, 2, 0]
+    @test first.(topwords(merge_topics(m, [2, 3]), 1)) |> sort == ["a"]
+    @test_throws ArgumentError merge_topics(m, [1, 5])
+    @test_throws ArgumentError merge_topics(m, [0, 1])
+    @test_throws ArgumentError merge_topics(m, [[1, 2], [2, 3]])
 end
 
 end

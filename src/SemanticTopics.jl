@@ -17,9 +17,11 @@ using SparseArrays
 using StatsAPI: StatsAPI, fit
 using UMAP: UMAP
 
-export TopicModel, fit, topics, ntopics, topwords, topicinfo
+export TopicModel, fit, topics, ntopics, topwords, topicinfo,
+       representative_docs, reduce_outliers, merge_topics
 
 include("model.jl")     # model type, c-TF-IDF and topic words / 모델 타입, c-TF-IDF, 토픽 단어
 include("fit.jl")       # UMAP + HDBSCAN or k-means / UMAP + HDBSCAN 또는 k-means
+include("refine.jl")    # representative documents, outliers, merging / 대표 문서, 이상치 재배정, 병합
 
 end # module
