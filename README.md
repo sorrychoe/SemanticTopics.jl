@@ -2,7 +2,7 @@
 
 [한국어](README.ko.md) | English
 
-Topic modeling with document embeddings for Julia, in pure Julia. It follows [BERTopic](https://github.com/MaartenGr/BERTopic) (Grootendorst, 2022): reduce the embeddings with UMAP, cluster them with HDBSCAN or k-means, and describe each cluster by its c-TF-IDF words.
+Topic modeling with document embeddings for Julia, without Python. It follows [BERTopic](https://github.com/MaartenGr/BERTopic) (Grootendorst, 2022): reduce the embeddings with UMAP, cluster them with HDBSCAN or k-means, and describe each cluster by its c-TF-IDF words.
 
 You bring the words and the embeddings, so any tokenizer and any embedding model works. This package is not affiliated with BERTopic.
 
@@ -10,7 +10,7 @@ You bring the words and the embeddings, so any tokenizer and any embedding model
 
 ```julia
 using Pkg
-Pkg.add(url="https://github.com/sorrychoe/SemanticTopics.jl")
+Pkg.add("SemanticTopics")
 ```
 
 Requires Julia 1.10 or later.

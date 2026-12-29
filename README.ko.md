@@ -2,7 +2,7 @@
 
 한국어 | [English](README.md)
 
-문서 임베딩으로 토픽모델링을 하는 순수 Julia 패키지입니다. [BERTopic](https://github.com/MaartenGr/BERTopic)(Grootendorst, 2022)의 방식대로 임베딩을 UMAP으로 축소하고, HDBSCAN 또는 k-means로 군집화한 뒤, 군집마다 c-TF-IDF로 대표 단어를 뽑습니다.
+문서 임베딩으로 토픽모델링을 하는 Julia 패키지로, Python이 필요 없습니다. [BERTopic](https://github.com/MaartenGr/BERTopic)(Grootendorst, 2022)의 방식대로 임베딩을 UMAP으로 축소하고, HDBSCAN 또는 k-means로 군집화한 뒤, 군집마다 c-TF-IDF로 대표 단어를 뽑습니다.
 
 단어와 임베딩은 직접 넣으므로 어떤 토크나이저와 임베딩 모델이든 쓸 수 있습니다. BERTopic의 공식 패키지가 아닙니다.
 
@@ -10,7 +10,7 @@
 
 ```julia
 using Pkg
-Pkg.add(url="https://github.com/sorrychoe/SemanticTopics.jl")
+Pkg.add("SemanticTopics")
 ```
 
 Julia 1.10 이상이 필요합니다.
