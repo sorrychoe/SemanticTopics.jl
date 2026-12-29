@@ -1,8 +1,8 @@
 name: CompatHelper
-# 의존성(테스트용 KiwiKorean 포함)의 새 버전이 나오면 [compat] 갱신 PR을 연다
+# Opens a PR to update [compat] when a dependency, test-only KiwiKorean included, has a new version
 on:
   schedule:
-    - cron: '0 0 * * 1'   # 매주 월요일 00:00 UTC
+    - cron: '0 0 * * 1'   # Mondays, 00:00 UTC
   workflow_dispatch:
 permissions:
   contents: write

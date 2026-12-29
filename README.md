@@ -23,7 +23,7 @@ Requires Julia 1.10 or later.
 using SemanticTopics, Random
 
 Random.seed!(1)                          # results vary between runs
-m = fit(TopicModel, docs, embeddings)    # TopicModel(131 topics, 9107 documents, 3878 outliers)
+m = fit(TopicModel, docs, embeddings)    # TopicModel(120 topics, 9107 documents, 3772 outliers)
 
 topicinfo(m)               # (topic, size, words) columns, ready for DataFrame(...)
 topwords(m, 1)             # ["word" => weight, ...]
@@ -68,7 +68,7 @@ docs = nouns.(texts)
 | Fewer outliers | lower `min_samples`, or `reduce_outliers(m; threshold=0.3)` |
 | Join similar topics | `merge_topics(m, [2, 5])` or `merge_topics(m, [[2, 5], [1, 7]])` |
 
-HDBSCAN often leaves many outliers: 42% of 9,107 Korean headlines with the defaults, and 21% with `min_topic_size=50`. Assigning them all makes topics less pure (0.76 to 0.71 in the latter case), so consider a `threshold`.
+HDBSCAN often leaves many outliers: 42% of 9,107 Korean headlines with the defaults, and 23% with `min_topic_size=50`. Assigning them all makes topics less pure (0.79 to 0.73 in the latter case), so consider a `threshold`.
 
 ### Topics over time
 
@@ -89,16 +89,16 @@ The data set used in BERTopic's documentation and paper: all 18,846 posts withou
 
 | | BERTopic, `min_topic_size=10` | SemanticTopics, `10` | BERTopic, `50` | SemanticTopics, `50` |
 |---|---|---|---|---|
-| Topics (± SD) | 214 ± 8 | 242 ± 15 | 27 ± 8 | 30 ± 10 |
-| Outliers | 35.0% | 37.3% | 18.3% | 20.9% |
-| Cluster purity | 0.670 | 0.699 | 0.500 | 0.502 |
-| NMI with the 20 newsgroups | 0.555 | 0.552 | 0.583 | 0.585 |
-| Topic coherence (NPMI) | 0.231 | 0.233 | 0.301 | 0.302 |
-| Topic diversity | 0.822 | 0.812 | 0.878 | 0.881 |
+| Topics (± SD) | 214 ± 8 | 220 ± 10 | 27 ± 8 | 29 ± 10 |
+| Outliers | 35.0% | 37.1% | 18.3% | 20.1% |
+| Cluster purity | 0.670 | 0.686 | 0.500 | 0.502 |
+| NMI with the 20 newsgroups | 0.555 | 0.556 | 0.583 | 0.587 |
+| Topic coherence (NPMI) | 0.231 | 0.239 | 0.301 | 0.299 |
+| Topic diversity | 0.822 | 0.814 | 0.878 | 0.882 |
 
 Purity and NMI leave outliers out. NPMI is computed from the top 10 words and their co-occurrence within documents, so it is not comparable with the paper's figures.
 
-Quality is about the same, but with the default size SemanticTopics finds somewhat more topics (13% here). With `min_topic_size=50` the number of topics depends strongly on the seed in both: 20 to 41 in SemanticTopics.
+The results are about the same. With `min_topic_size=50` the number of topics depends strongly on the seed in both: 19 to 36 in BERTopic and 20 to 40 in SemanticTopics.
 
 ### Korean: news headlines
 
@@ -107,9 +107,9 @@ On 9,107 Korean news headlines ([KLUE-YNAT](https://huggingface.co/datasets/klue
 | | umap-learn + hdbscan | UMAP.jl + HDBSCAN.jl |
 |---|---|---|
 | Topics | 120 | 118 |
-| Outliers | 41.7% | 42.5% |
+| Outliers | 41.7% | 42.2% |
 | Cluster purity | 0.817 | 0.817 |
-| NMI with the true sections | 0.387 | 0.392 |
+| NMI with the true sections | 0.387 | 0.389 |
 
 For the same clusters, c-TF-IDF weights agree with BERTopic's within 0.1% on both data sets.
 

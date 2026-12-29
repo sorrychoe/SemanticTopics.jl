@@ -1,23 +1,21 @@
 using KiwiKorean: nouns
 using SemanticTopics, Random, Test
-using SemanticTopics: TopicModel, document_term_matrix, normalized
+using SemanticTopics: TopicModel, document_term_matrix, normalized, density_clusters
 
 # Three documents in two topics; embeddings are only placeholders here.
-# 문서 3개, 토픽 2개. 여기서 임베딩은 자리만 채운다.
 const DOCS = [["a", "a", "b"], ["a", "c"], ["b", "c", "c", "c"]]
-# A model with given labels, skipping UMAP and clustering / UMAP과 군집화를 건너뛰고 레이블을 직접 준 모델
+# A model with given labels, skipping UMAP and clustering
 fit_labels(docs, emb, labels) = TopicModel(document_term_matrix(docs)..., normalized(emb, length(docs)), labels)
 model(docs, labels) = fit_labels(docs, ones(Float32, 2, length(docs)), labels)
 
 # `k` well-separated groups of `n` documents, each with its own three words.
-# 단어 3개씩을 따로 쓰는, 뚜렷이 나뉜 문서 `n`개짜리 묶음 `k`개.
 function blobs(k, n; dim=20)
     truth = repeat(1:k; inner=n)
     centers = randn(dim, k)
     docs = [["w$(t)_$(rand(1:3))" for _ in 1:8] for t in truth]
     docs, centers[:, truth] .+ 0.1 .* randn(dim, k * n), truth
 end
-# Same grouping, whatever the numbering / 번호와 무관하게 같은 묶음인지
+# Same grouping, whatever the numbering
 same_groups(a, b) = length(unique(zip(a, b))) == length(unique(a)) == length(unique(b))
 
 @testset "SemanticTopics" begin
@@ -69,8 +67,18 @@ end
     @test ntopics(m) == 4
     @test count(clustered) > 0.9 * length(docs)
     @test same_groups(topics(m)[clustered], truth[clustered])
-    # every topic is described only by its own group's words / 토픽마다 자기 묶음의 단어만 나온다
+    # every topic is described only by its own group's words
     @test all(allequal(first(split(w, '_')) for w in first.(ws)) for ws in topwords(m))
+end
+
+@testset "min_samples means the same as in Python's hdbscan" begin
+    # Labels from hdbscan 0.8.44 with min_cluster_size=4, min_samples=4; they differ for 3 and 5.
+    x = Float32[8.3 9.3 11.0 8.7 8.2 7.8 6.2 8.7 6.8 7.4 7.6 7.6 7.8 6.0 5.4 6.4 5.3 6.1 7.3 6.7 6.8
+                4.1 2.7 2.7 6.3 3.7 3.9 3.0 8.8 9.0 8.8 6.9 7.9 8.6 8.5 6.5 6.3 7.1 6.8 4.4 4.9 6.9]
+    python = [0, -1, -1, -1, 0, 0, -1, -1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 1]
+    z = density_clusters(x, 4, 4)
+    @test (z .== 0) == (python .== -1)
+    @test same_groups(z, python)
 end
 
 @testset "fit with k uses k-means and leaves no outliers" begin
@@ -106,10 +114,11 @@ end
     @test_throws ArgumentError fit(TopicModel, docs, emb; k=0)
     @test_throws ArgumentError fit(TopicModel, docs, emb; k=121)
     @test_throws ArgumentError fit(TopicModel, docs, emb; min_topic_size=1)
+    @test_throws ArgumentError fit(TopicModel, docs, emb; min_samples=120)   # only 119 others
     @test_throws ArgumentError fit(TopicModel, join.(docs, " "), emb)
 end
 
-# Two topics along the axes, one outlier near each axis / 축 방향 토픽 둘과 각 축 근처의 이상치 하나씩
+# Two topics along the axes, one outlier near each axis
 axes_emb = Float32[1.0 1.0 0.9 0.0 0.1 0.9 0.6
                      0.0 0.1 0.4 1.0 1.0 0.1 0.8]
 axes_docs = [["x"], ["x"], ["x"], ["y"], ["y"], ["x", "p"], ["y", "q"]]
@@ -150,8 +159,8 @@ end
     t = topics_over_time(m, ["2026-01", "2026-01", "2026-01", "2026-02", "2026-02", missing]; n=1)
     @test t.time == ["2026-01", "2026-01", "2026-02", "2026-02"]
     @test t.topic == [1, 2, 1, 2]
-    @test t.count == [2, 1, 1, 0]                 # zero rows are kept for plotting / 0인 행도 남긴다
-    @test t.share ≈ [2/3, 1/3, 1/2, 0]            # share of all documents, outliers included / 이상치 포함 전체 대비
+    @test t.count == [2, 1, 1, 0]                 # zero rows are kept for plotting
+    @test t.share ≈ [2/3, 1/3, 1/2, 0]            # share of all documents, outliers included
     @test t.words == [["a"], ["b"], ["y"], String[]]
     @test eltype(t.time) == String
     @test_throws DimensionMismatch topics_over_time(m, ["2026-01"])
