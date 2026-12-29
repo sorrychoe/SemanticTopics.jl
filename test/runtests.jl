@@ -1,6 +1,6 @@
 using KiwiKorean: nouns
 using SemanticTopics, Random, Test
-using SemanticTopics: TopicModel, document_term_matrix, normalized
+using SemanticTopics: TopicModel, document_term_matrix, normalized, density_clusters
 
 # Three documents in two topics; embeddings are only placeholders here.
 # 문서 3개, 토픽 2개. 여기서 임베딩은 자리만 채운다.
@@ -73,6 +73,17 @@ end
     @test all(allequal(first(split(w, '_')) for w in first.(ws)) for ws in topwords(m))
 end
 
+@testset "min_samples means the same as in Python's hdbscan" begin
+    # Labels from hdbscan 0.8.44 with min_cluster_size=4, min_samples=4; they differ for 3 and 5.
+    # hdbscan 0.8.44의 min_cluster_size=4, min_samples=4 결과. 3이나 5에서는 달라진다.
+    x = Float32[8.3 9.3 11.0 8.7 8.2 7.8 6.2 8.7 6.8 7.4 7.6 7.6 7.8 6.0 5.4 6.4 5.3 6.1 7.3 6.7 6.8
+                4.1 2.7 2.7 6.3 3.7 3.9 3.0 8.8 9.0 8.8 6.9 7.9 8.6 8.5 6.5 6.3 7.1 6.8 4.4 4.9 6.9]
+    python = [0, -1, -1, -1, 0, 0, -1, -1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 1]
+    z = density_clusters(x, 4, 4)
+    @test (z .== 0) == (python .== -1)
+    @test same_groups(z, python)
+end
+
 @testset "fit with k uses k-means and leaves no outliers" begin
     Random.seed!(1)
     docs, emb, truth = blobs(4, 60)
@@ -106,6 +117,7 @@ end
     @test_throws ArgumentError fit(TopicModel, docs, emb; k=0)
     @test_throws ArgumentError fit(TopicModel, docs, emb; k=121)
     @test_throws ArgumentError fit(TopicModel, docs, emb; min_topic_size=1)
+    @test_throws ArgumentError fit(TopicModel, docs, emb; min_samples=120)   # only 119 others
     @test_throws ArgumentError fit(TopicModel, join.(docs, " "), emb)
 end
 

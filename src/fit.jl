@@ -34,6 +34,7 @@ by its c-TF-IDF words.
 - `min_topic_size`: smallest number of documents in a topic (HDBSCAN only). Raise it to get
   fewer, broader topics.
 - `min_samples`: how conservative HDBSCAN is; lower values leave fewer outliers.
+  As in Python's hdbscan, the document itself is not counted.
 - `n_neighbors`, `n_components`: UMAP neighborhood size and output dimensions.
 
 Results vary between runs; call `Random.seed!` first to reproduce them. HDBSCAN's running time
@@ -48,6 +49,7 @@ grows with the square of the number of documents, so prefer `k` for very large c
   정하고 애매한 문서는 이상치(토픽 `0`)로 둔다. [`reduce_outliers`](@ref) 참고.
 - `min_topic_size`: 토픽의 최소 문서 수(HDBSCAN 전용). 키우면 토픽이 적고 넓어진다.
 - `min_samples`: HDBSCAN의 보수적인 정도. 낮추면 이상치가 줄어든다.
+  Python hdbscan처럼 문서 자신은 세지 않는다.
 - `n_neighbors`, `n_components`: UMAP의 이웃 수와 출력 차원.
 
 실행마다 결과가 달라지므로 재현하려면 먼저 `Random.seed!`를 부른다. HDBSCAN의 실행 시간은 문서 수의
@@ -65,8 +67,8 @@ function StatsAPI.fit(::Type{TopicModel}, docs, embeddings::AbstractMatrix{<:Rea
         throw(ArgumentError("$n documents are too few for n_neighbors=$n_neighbors, n_components=$n_components. / " *
                             "문서 $(n)개는 너무 적습니다."))
     if k === nothing
-        min_topic_size >= 2 && 1 <= min_samples <= n ||
-            throw(ArgumentError("min_topic_size must be at least 2 and min_samples between 1 and $n."))
+        min_topic_size >= 2 && 1 <= min_samples < n ||
+            throw(ArgumentError("min_topic_size must be at least 2 and min_samples between 1 and $(n - 1)."))
     else
         1 <= k <= n || throw(ArgumentError("k must be between 1 and $n."))
     end
@@ -75,13 +77,21 @@ function StatsAPI.fit(::Type{TopicModel}, docs, embeddings::AbstractMatrix{<:Rea
     x = UMAP.fit(e, n_components; n_neighbors, metric=CosineDist(), min_dist=1e-6,
                  n_epochs=n <= 10_000 ? 500 : 200).embedding
     labels = if k === nothing
-        # ponytail: HDBSCAN.jl is O(n²) (80,000 documents take about a minute); needs a
-        # tree-based MST upstream if that becomes a problem.
-        # HDBSCAN.jl은 O(n²)이다(8만 건에 약 1분). 문제가 되면 트리 기반 MST가 필요하다.
-        h = HDBSCAN.Hdbscan(Int(min_topic_size), Int(min_samples); copy=true)
-        HDBSCAN.labels(HDBSCAN.fit!(h, permutedims(x))) .+ 1  # noise is -1 / 잡음은 -1
+        density_clusters(x, min_topic_size, min_samples)
     else
         Clustering.assignments(Clustering.kmeans(x, k))
     end
     TopicModel(vocab, dtm, e, labels)
+end
+
+# HDBSCAN labels of the columns of `x`, 0 for noise. HDBSCAN.jl counts a point as its own first
+# neighbor and Python's hdbscan (used by BERTopic) does not, hence the + 1.
+# `x`의 열을 HDBSCAN으로 군집화한 레이블. 잡음은 0이다. HDBSCAN.jl은 자기 자신도 이웃으로 세지만
+# BERTopic이 쓰는 Python hdbscan은 세지 않으므로 1을 더한다.
+# ponytail: HDBSCAN.jl is O(n²) (80,000 documents take about a minute); needs a tree-based MST
+# upstream if that becomes a problem.
+# HDBSCAN.jl은 O(n²)이다(8만 건에 약 1분). 문제가 되면 트리 기반 MST가 필요하다.
+function density_clusters(x, min_topic_size, min_samples)
+    h = HDBSCAN.Hdbscan(Int(min_topic_size), Int(min_samples) + 1; copy=true)
+    HDBSCAN.labels(HDBSCAN.fit!(h, permutedims(x))) .+ 1  # noise is -1 / 잡음은 -1
 end
