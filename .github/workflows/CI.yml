@@ -6,7 +6,7 @@ on:
   pull_request:
   workflow_dispatch:
 concurrency:
-  # 같은 브랜치·PR의 이전 실행은 취소한다
+  # Cancel earlier runs of the same branch or PR
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 permissions:
@@ -18,7 +18,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        version: ['1.10', '1']       # 최소 지원 버전과 최신 안정판
+        version: ['1.10', '1']       # oldest supported and latest stable
         os:
           - ubuntu-latest            # Linux x86_64
           - ubuntu-24.04-arm         # Linux aarch64
@@ -29,6 +29,6 @@ jobs:
       - uses: julia-actions/setup-julia@v2
         with:
           version: ${{ matrix.version }}
-      - uses: julia-actions/cache@v2   # 테스트용 Kiwi_jll과 모델 아티팩트(약 90MB)도 캐시된다
+      - uses: julia-actions/cache@v2   # also caches Kiwi_jll and its model (about 90 MB), used in tests
       - uses: julia-actions/julia-buildpkg@v1
       - uses: julia-actions/julia-runtest@v1
