@@ -1,10 +1,10 @@
-# Unit vector at the center of each topic
+# Unit vector at the center of each topic, or zero if the topic's embeddings cancel out
 function topic_centers(m::TopicModel)
     c = zeros(Float32, size(m.embeddings, 1), m.ntopics)
     for (j, k) in enumerate(m.topics)
         k > 0 && (c[:, k] .+= @view m.embeddings[:, j])
     end
-    foreach(normalize!, eachcol(c))
+    foreach(v -> iszero(v) || normalize!(v), eachcol(c))
     c
 end
 

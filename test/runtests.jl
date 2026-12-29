@@ -142,6 +142,13 @@ end
     @test_throws ArgumentError reduce_outliers(fit_labels(axes_docs, axes_emb, zeros(Int, 7)))
 end
 
+@testset "a topic whose embeddings cancel out does not block the others" begin
+    # Topic 1 has no direction; the outlier is close to topic 2.
+    m = fit_labels([["a"], ["a"], ["b"], ["b"], ["c"]], Float32[1 -1 0 0 0.1; 0 0 1 1 1], [1, 1, 2, 2, 0])
+    @test topics(reduce_outliers(m)) == [2, 2, 1, 1, 1]  # topic 2 is now the largest
+    @test sort(representative_docs(m, 1)) == [1, 2]
+end
+
 @testset "merge_topics joins groups and renumbers by size" begin
     docs = [["a"], ["a"], ["a"], ["b"], ["b"], ["c"], ["d"], ["o"]]
     m = fit_labels(docs, ones(Float32, 2, 8), [1, 1, 1, 2, 2, 3, 4, 0])
