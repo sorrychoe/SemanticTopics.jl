@@ -1,6 +1,6 @@
 name = "SemanticTopics"
 uuid = "4e6e30d9-e883-4d10-9f4b-580362125a49"
-version = "0.1.0"
+version = "0.1.1"
 
 [deps]
 Clustering = "aaaa29a8-35af-508c-8bc3-b662a17a0fe5"
@@ -15,7 +15,7 @@ UMAP = "c4f8c510-2410-5be4-91d7-4fbaeb39457e"
 Clustering = "0.15"
 Distances = "0.10"
 HDBSCAN = "0.1"
-KiwiKorean = "0.1, 0.2"
+KiwiKorean = "0.1"
 LinearAlgebra = "1"
 SparseArrays = "1"
 StatsAPI = "1"

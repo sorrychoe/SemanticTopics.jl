@@ -24,7 +24,8 @@ end
 Fit a topic model: reduce the embeddings with UMAP, cluster them, and describe each cluster
 by its c-TF-IDF words.
 
-- `docs`: one vector of words per document. `missing` counts as an empty document.
+- `docs`: one vector of words per document. `missing` counts as an empty document, and
+  `missing` words are skipped.
 - `embeddings`: a dimensions × documents matrix from any embedding model. Embed the original
   text, not the words. Matrices from Python usually have documents in rows: use `permutedims`.
 - `k`: number of topics. If given, k-means assigns every document to one of `k` topics.
@@ -51,13 +52,14 @@ function StatsAPI.fit(::Type{TopicModel}, docs, embeddings::AbstractMatrix{<:Rea
         throw(ArgumentError("$n documents are too few for n_neighbors=$n_neighbors, n_components=$n_components. / " *
                             "문서 $(n)개는 너무 적습니다."))
     if k === nothing
-        min_topic_size >= 2 && 1 <= min_samples < n ||
-            throw(ArgumentError("min_topic_size must be at least 2 and min_samples between 1 and $(n - 1)."))
+        2 <= min_topic_size < n ||
+            throw(ArgumentError("min_topic_size must be between 2 and $(n - 1)."))
+        1 <= min_samples < n || throw(ArgumentError("min_samples must be between 1 and $(n - 1)."))
     else
         1 <= k <= n || throw(ArgumentError("k must be between 1 and $n."))
     end
     # UMAP.jl rejects BERTopic's min_dist = 0; 1e-6 gives the same curve. Epochs follow umap-learn.
-    x = UMAP.fit(e, n_components; n_neighbors, metric=CosineDist(), min_dist=1e-6,
+    x = UMAP.fit(e, Int(n_components); n_neighbors=Int(n_neighbors), metric=CosineDist(), min_dist=1e-6,
                  n_epochs=n <= 10_000 ? 500 : 200).embedding
     labels = if k === nothing
         density_clusters(x, min_topic_size, min_samples)

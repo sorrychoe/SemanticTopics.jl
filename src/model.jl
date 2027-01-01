@@ -55,16 +55,16 @@ function ctfidf(counts, idf)
     w
 end
 
-# `missing` documents are treated as empty, so the output of broadcasting a tokenizer over a
-# column with gaps can be used directly.
-words(doc) = doc
+# `missing` documents are treated as empty and `missing` words are skipped, so the output of
+# broadcasting a tokenizer over a column with gaps can be used directly.
+words(doc) = (String(w) for w in skipmissing(doc))
 words(::Missing) = ()
 words(::AbstractString) =
     throw(ArgumentError("documents must be tokenized: pass a vector of words for each document, " *
                         "not a string. / 문서는 문자열이 아니라 단어 벡터로 넣어야 합니다."))
 
 function document_term_matrix(docs)
-    vocab = sort!(unique(String(w) for d in docs for w in words(d)))
+    vocab = sort!(unique(w for d in docs for w in words(d)))
     index = Dict(w => i for (i, w) in enumerate(vocab))
     I, J = Int[], Int[]
     for (j, d) in enumerate(docs), w in words(d)
@@ -89,7 +89,7 @@ check_topic(m, k) = 1 <= k <= m.ntopics ||
 
 Topic of each document, `0` for outliers.
 """
-topics(m::TopicModel) = m.topics
+topics(m::TopicModel) = copy(m.topics)
 
 """
     ntopics(m) -> Int

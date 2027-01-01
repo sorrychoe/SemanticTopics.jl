@@ -1,10 +1,10 @@
-# Unit vector at the center of each topic
+# Unit vector at the center of each topic, or zero if the topic's embeddings cancel out
 function topic_centers(m::TopicModel)
     c = zeros(Float32, size(m.embeddings, 1), m.ntopics)
     for (j, k) in enumerate(m.topics)
         k > 0 && (c[:, k] .+= @view m.embeddings[:, j])
     end
-    foreach(normalize!, eachcol(c))
+    foreach(v -> iszero(v) || normalize!(v), eachcol(c))
     c
 end
 
@@ -50,14 +50,17 @@ Merge the topics `ks`, e.g. `[2, 5]`, into one, or do so for several groups at o
 `[[2, 5], [1, 7, 8]]`. Topic words are recomputed and topics renumbered by size, so give all
 groups in one call rather than merging one after another.
 """
-function merge_topics(m::TopicModel, groups::AbstractVector{<:AbstractVector{<:Integer}})
-    ks = reduce(vcat, groups; init=Int[])
-    foreach(k -> check_topic(m, k), ks)
-    allunique(ks) || throw(ArgumentError("a topic is listed more than once. / 토픽이 두 번 이상 나옵니다."))
+function merge_topics(m::TopicModel, ks::AbstractVector)
+    groups = all(k -> k isa Integer, ks) ? [ks] : ks
+    all(g -> g isa AbstractVector && all(k -> k isa Integer, g), groups) ||
+        throw(ArgumentError("give topic numbers, e.g. [2, 5], or groups of them, e.g. [[2, 5], [1, 7]]. / " *
+                            "토픽 번호나 그 묶음을 넣어야 합니다."))
+    merged = reduce(vcat, groups; init=Int[])
+    foreach(k -> check_topic(m, k), merged)
+    allunique(merged) || throw(ArgumentError("a topic is listed more than once. / 토픽이 두 번 이상 나옵니다."))
     target = collect(1:m.ntopics)
     for g in groups
-        isempty(g) || (target[g] .= first(g))
+        isempty(g) || (target[Int.(g)] .= first(g))
     end
     relabel(m, [k == 0 ? 0 : target[k] for k in m.topics])
 end
-merge_topics(m::TopicModel, ks::AbstractVector{<:Integer}) = merge_topics(m, [ks])

@@ -27,6 +27,10 @@ same_groups(a, b) = length(unique(zip(a, b))) == length(unique(a)) == length(uni
     @test_throws ArgumentError document_term_matrix(["not tokenized"])
 end
 
+@testset "words can be any string-like type, and missing words are skipped" begin
+    @test document_term_matrix([split("b a b"), [:a], ["a", missing]]) == (["a", "b"], [1 1 1; 2 0 0])
+end
+
 @testset "c-TF-IDF matches the formula by hand" begin
     m = model(DOCS, [1, 1, 2])
     # topic 1: a=3 b=1 c=1; topic 2: b=1 c=3; mean words per topic A = 4.5
@@ -51,6 +55,12 @@ end
     @test info.size == [2, 1, 1]
     @test info.words == [["y"], ["x"], String[]]
     @test sprint(show, m) == "TopicModel(2 topics, 4 documents, 1 outliers)"
+end
+
+@testset "changing the result of topics leaves the model as it is" begin
+    m = model(DOCS, [1, 1, 2])
+    topics(m)[1] = 2
+    @test topics(m) == [1, 1, 2]
 end
 
 @testset "degenerate models" begin
@@ -95,6 +105,24 @@ end
     @test run() == run()
 end
 
+@testset "fit passes its options on" begin
+    # Without structure in the data, every option changes the result for the same seed.
+    Random.seed!(1)
+    emb = randn(20, 300)
+    docs = fill(["a"], 300)
+    run(; kw...) = (Random.seed!(1); topics(fit(TopicModel, docs, emb; kw...)))
+    @test count(==(0), run(min_samples=2)) < count(==(0), run(min_samples=40))
+    @test run(k=5) != run(k=5, n_neighbors=Int32(40))
+    @test run(k=5) != run(k=5, n_components=Int32(2))
+end
+
+@testset "fit can find no topics at all" begin
+    # 120 documents cannot split into two topics of at least 100 each.
+    m = fit(TopicModel, fill(["a"], 120), randn(20, 120); min_topic_size=100)
+    @test ntopics(m) == 0 && all(==(0), topics(m))
+    @test topicinfo(m) == (topic=[0], size=[120], words=[String[]])
+end
+
 @testset "fit does not modify its input and accepts Float32" begin
     docs, emb, _ = blobs(3, 40)
     emb32 = Float32.(emb)
@@ -114,6 +142,7 @@ end
     @test_throws ArgumentError fit(TopicModel, docs, emb; k=0)
     @test_throws ArgumentError fit(TopicModel, docs, emb; k=121)
     @test_throws ArgumentError fit(TopicModel, docs, emb; min_topic_size=1)
+    @test_throws "min_topic_size must be between 2 and 119" fit(TopicModel, docs, emb; min_topic_size=500)
     @test_throws ArgumentError fit(TopicModel, docs, emb; min_samples=120)   # only 119 others
     @test_throws ArgumentError fit(TopicModel, join.(docs, " "), emb)
 end
@@ -142,6 +171,18 @@ end
     @test_throws ArgumentError reduce_outliers(fit_labels(axes_docs, axes_emb, zeros(Int, 7)))
 end
 
+@testset "reduce_outliers includes the threshold itself" begin
+    m = fit_labels([["a"], ["a"], ["b"]], Float32[1 1 1; 0 0 0], [1, 1, 0])
+    @test topics(reduce_outliers(m; threshold=1)) == [1, 1, 1]
+end
+
+@testset "a topic whose embeddings cancel out does not block the others" begin
+    # Topic 1 has no direction; the outlier is close to topic 2.
+    m = fit_labels([["a"], ["a"], ["b"], ["b"], ["c"]], Float32[1 -1 0 0 0.1; 0 0 1 1 1], [1, 1, 2, 2, 0])
+    @test topics(reduce_outliers(m)) == [2, 2, 1, 1, 1]  # topic 2 is now the largest
+    @test sort(representative_docs(m, 1)) == [1, 2]
+end
+
 @testset "merge_topics joins groups and renumbers by size" begin
     docs = [["a"], ["a"], ["a"], ["b"], ["b"], ["c"], ["d"], ["o"]]
     m = fit_labels(docs, ones(Float32, 2, 8), [1, 1, 1, 2, 2, 3, 4, 0])
@@ -151,6 +192,10 @@ end
     @test_throws ArgumentError merge_topics(m, [1, 5])
     @test_throws ArgumentError merge_topics(m, [0, 1])
     @test_throws ArgumentError merge_topics(m, [[1, 2], [2, 3]])
+    @test_throws ArgumentError merge_topics(m, [1.5, 2])
+    @test_throws ArgumentError merge_topics(m, [1, [2, 3]])
+    @test topics(merge_topics(m, [])) == topics(m)
+    @test topics(merge_topics(m, [[3, 4], []])) == [1, 1, 1, 2, 2, 3, 3, 0]
 end
 
 @testset "topics_over_time counts documents and ranks words per period" begin
@@ -164,6 +209,12 @@ end
     @test t.words == [["a"], ["b"], ["y"], String[]]
     @test eltype(t.time) == String
     @test_throws DimensionMismatch topics_over_time(m, ["2026-01"])
+end
+
+@testset "topics_over_time sorts the periods" begin
+    t = topics_over_time(model([["a"], ["b"], ["a"]], [1, 1, 1]), [2026, 2024, 2025])
+    @test t.time == [2024, 2025, 2026]
+    @test first.(t.words) == ["b", "a", "a"]
 end
 
 @testset "Korean text through KiwiKorean gives topic words without particles" begin
